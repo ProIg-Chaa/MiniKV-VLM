@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Experiment outputs
+results/**/*.jsonl
+results/**/*.csv
+results/**/*.log
+figures/**/*.png
+figures/**/*.pdf
+
+# Large local assets
+data/
+models/
+checkpoints/
+
+# Editors and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+*.pem
+*.key
