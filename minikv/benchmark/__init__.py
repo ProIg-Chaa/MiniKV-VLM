@@ -1,1 +1,2 @@
-"""Benchmark clients and timing utilities."""
+"""Benchmark client and aggregation helpers."""
+

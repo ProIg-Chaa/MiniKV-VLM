@@ -1,0 +1,21 @@
+name: minikv-vlm-baseline
+channels:
+  - nvidia
+  - pytorch
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - vllm==0.19.0
+      - torch==2.10.0
+      - transformers==4.57.6
+      - tokenizers==0.22.2
+      - numpy==2.1.2
+      - pillow==11.0.0
+      - qwen-vl-utils
+      - openai
+      - requests
+      - tqdm
+      - pandas
+      - pyarrow

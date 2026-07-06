@@ -1,1 +1,2 @@
-"""MiniKV-VLM experiment package."""
+"""MiniKV-VLM experiment utilities."""
+

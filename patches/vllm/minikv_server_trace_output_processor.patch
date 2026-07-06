@@ -1,0 +1,89 @@
+diff --git a/vllm/v1/engine/output_processor.py b/vllm/v1/engine/output_processor.py
+index f9e9650..29d0850 100644
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -2,6 +2,8 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ 
+ import asyncio
++import json
++import os
+ from collections import defaultdict, deque
+ from collections.abc import Iterable
+ from dataclasses import dataclass
+@@ -429,6 +431,7 @@ class OutputProcessor:
+         self.external_req_ids: defaultdict[str, list[str]] = defaultdict(list)
+         self.lora_states = LoRARequestStates(log_stats)
+         self.tracing_enabled = tracing_enabled
++        self.minikv_server_trace_path = os.getenv("MINIKV_VLLM_SERVER_TRACE_PATH")
+ 
+     def get_num_unfinished_requests(self):
+         return len(self.request_states)
+@@ -673,6 +676,9 @@ class OutputProcessor:
+                     self._update_stats_from_finished(
+                         req_state, finish_reason, iteration_stats
+                     )
++                    self.write_minikv_server_trace(
++                        engine_core_output, req_state, finish_reason, iteration_stats
++                    )
+                     if self.tracing_enabled:
+                         self.do_tracing(engine_core_output, req_state, iteration_stats)
+ 
+@@ -698,6 +704,57 @@ class OutputProcessor:
+     def update_scheduler_stats(self, scheduler_stats: SchedulerStats | None):
+         self.lora_states.update_scheduler_stats(scheduler_stats)
+ 
++    def write_minikv_server_trace(
++        self,
++        engine_core_output: EngineCoreOutput,
++        req_state: RequestState,
++        finish_reason: FinishReason | None,
++        iteration_stats: IterationStats | None,
++    ) -> None:
++        if not self.minikv_server_trace_path or iteration_stats is None:
++            return
++        if req_state.stats is None:
++            return
++
++        metrics = req_state.stats
++        prompt_length = length_from_prompt_token_ids_or_embeds(
++            req_state.prompt_token_ids, req_state.prompt_embeds
++        )
++        queued_time = metrics.scheduled_ts - metrics.queued_ts
++        prefill_time = metrics.first_token_ts - metrics.scheduled_ts
++        decode_time = metrics.last_token_ts - metrics.first_token_ts
++        inference_time = metrics.last_token_ts - metrics.scheduled_ts
++        e2e_time = iteration_stats.iteration_timestamp - metrics.arrival_time
++
++        record = {
++            "request_id": req_state.external_req_id,
++            "internal_request_id": req_state.request_id,
++            "arrival_time": metrics.arrival_time,
++            "queued_ts": metrics.queued_ts,
++            "scheduled_ts": metrics.scheduled_ts,
++            "first_token_ts": metrics.first_token_ts,
++            "last_token_ts": metrics.last_token_ts,
++            "finished_iteration_ts": iteration_stats.iteration_timestamp,
++            "ttft": metrics.first_token_latency,
++            "e2e_latency": e2e_time,
++            "queued_time": queued_time,
++            "prefill_time": prefill_time,
++            "decode_time": decode_time,
++            "inference_time": inference_time,
++            "prompt_tokens": prompt_length,
++            "completion_tokens": metrics.num_generation_tokens,
++            "finish_reason": str(finish_reason) if finish_reason else None,
++            "trace_headers": engine_core_output.trace_headers,
++        }
++
++        try:
++            os.makedirs(os.path.dirname(self.minikv_server_trace_path), exist_ok=True)
++            with open(self.minikv_server_trace_path, "a", encoding="utf-8") as f:
++                f.write(json.dumps(record, ensure_ascii=False) + "\n")
++        except Exception:
++            # Never let optional benchmark tracing affect serving.
++            return
++
+     def do_tracing(
+         self,
+         engine_core_output: EngineCoreOutput,

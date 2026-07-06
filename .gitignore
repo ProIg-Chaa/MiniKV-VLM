@@ -12,9 +12,13 @@ venv/
 env/
 
 # Experiment outputs
+output/
+result/
+logs/
 results/**/*.jsonl
 results/**/*.csv
 results/**/*.log
+results/smoke/
 figures/**/*.png
 figures/**/*.pdf
 
